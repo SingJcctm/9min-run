@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9分鐘跑 - 逐圈計時與成績系統</title>
+<style>
+body { font-family: sans-serif; background: #f1f5f9; padding: 15px; max-width: 500px; margin: auto; }
+.card { background: white; padding: 20px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); text-align: center; }
+#timer { font-size: 64px; font-weight: bold; color: #ff5722; margin: 5px 0; }
+.lap-badge { background: #f8fafc; padding: 10px; border-radius: 8px; margin: 10px 0; font-size: 18px; }
+.lap-badge strong { font-size: 26px; color: #0f172a; }
+button { font-size: 16px; padding: 12px 18px; margin: 4px; border: none; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; }
+#lapBtn { background: #10b981; width: 100%; font-size: 22px; padding: 20px; margin: 10px 0; }
+#lapBtn:active { transform: scale(0.98); }
+#startBtn { background: #ff5722; }
+#pauseBtn { background: #f59e0b; }
+#resetBtn { background: #64748b; }
+#uploadBtn { background: #2563eb; width: 100%; margin-top: 14px; font-size: 18px; padding: 14px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; text-align: center; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
+th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 6px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div id="timer">09:00</div>
+    <div class="lap-badge">已完成：<strong id="lapCount">0 圈</strong></div>
+
+    <button id="lapBtn">✅ 完成一圈 (按此紀錄)</button>
+
+    <div style="margin-top: 8px;">
+        <button id="startBtn">開始計時</button>
+        <button id="pauseBtn">暫停</button>
+        <button id="resetBtn">重設</button>
+    </div>
+</div>
+
+<div class="card">
+    <h3>📋 逐圈時間紀錄點</h3>
+    <table>
+        <thead><tr><th>圈數</th><th>單圈耗時</th><th>計時時間點</th></tr></thead>
+        <tbody id="lapList"></tbody>
+    </table>
+
+    <hr style="margin: 18px 0; border: 0; border-top: 1px solid #e2e8f0;">
+    
+    <h4 style="margin: 0 0 8px 0; color: #1e293b;">跑者資料填寫</h4>
+    <div class="form-grid">
+        <input type="text" id="studentId" placeholder="學生編號 (如 S12345)">
+        <input type="text" id="className" placeholder="班別 (如 3A)">
+        <input type="text" id="classNo" placeholder="學號 (如 05)">
+        <input type="text" id="studentName" placeholder="姓名 (如 陳大文)">
+    </div>
+
+    <button id="uploadBtn">☁️ 上傳成績到 Google 試算表</button>
+    <div id="uploadStatus" style="margin-top:10px; font-size:14px; font-weight:bold; color:#64748b;"></div>
+</div>
+
+<script>
+// ★ 請將下方雙引號內的文字，替換成你的 Google Apps Script 網址 ★
+var SCRIPT_URL = "https://script.google.com/a/macros/jcctm.edu.hk/s/AKfycbxyUPe6W3AZbitW-EUKQXBVU0KXfi0WsqTarAqS3twzq3TmivSRJ2-7R4PI3i7U8Ws/exec";
+
+var sec = 540, lastLapSec = 540, laps = 0, tId = null;
+var lapLogs = [];
+var tEl = document.getElementById('timer');
+
+function fmt(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return (m < 10 ? '0' + m : m) + ':' + (r < 10 ? '0' + r : r);
+}
+
+document.getElementById('startBtn').onclick = function() {
+    if (tId) return;
+    tId = setInterval(function() {
+        if (sec > 0) { sec--; tEl.textContent = fmt(sec); }
+        else { clearInterval(tId); tId = null; alert("9分鐘時間到！共完成 " + laps + " 圈！"); }
+    }, 1000);
+};
+
+document.getElementById('pauseBtn').onclick = function() { clearInterval(tId); tId = null; };
+
+document.getElementById('resetBtn').onclick = function() {
+    if (laps > 0 && !confirm("確定要重設嗎？目前的圈數紀錄將會清空。")) return;
+    clearInterval(tId); tId = null;
+    sec = 540; lastLapSec = 540; laps = 0; lapLogs = [];
+    tEl.textContent = "09:00";
+    document.getElementById('lapCount').textContent = "0 圈";
+    document.getElementById('lapList').innerHTML = "";
+    document.getElementById('uploadStatus').textContent = "";
+};
+
+document.getElementById('lapBtn').onclick = function() {
+    if (!tId && sec === 540) return alert("請先按「開始計時」！");
+    laps++;
+    var splitSec = lastLapSec - sec;
+    lastLapSec = sec;
+    document.getElementById('lapCount').textContent = laps + " 圈";
+    
+    var logText = "第" + laps + "圈:" + fmt(splitSec) + "(剩" + fmt(sec) + ")";
+    lapLogs.push(logText);
+
+    var row = "<tr><td><strong>第 " + laps + " 圈</strong></td><td style='color:#ff5722;font-weight:bold;'>" + fmt(splitSec) + "</td><td>剩 " + fmt(sec) + "</td></tr>";
+    document.getElementById('lapList').innerHTML = row + document.getElementById('lapList').innerHTML;
+};
+
+document.getElementById('uploadBtn').onclick = function() {
+    if (laps === 0) return alert("目前還沒有任何圈數紀錄可以上傳！");
+    if (SCRIPT_URL.indexOf("http") !== 0) return alert("請先在程式碼中填入正確的 Google Apps Script 網址！");
+
+    var sId = document.getElementById('studentId').value.trim();
+    var cName = document.getElementById('className').value.trim();
+    var cNo = document.getElementById('classNo').value.trim();
+    var sName = document.getElementById('studentName').value.trim();
+
+    if (!sName && !sId) {
+        return alert("請至少輸入「學生編號」或「姓名」再上傳！");
+    }
+
+    var statusEl = document.getElementById('uploadStatus');
+    var btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+    statusEl.style.color = "#2563eb";
+    statusEl.textContent = "⏳ 正在傳送資料到 Google 試算表...";
+
+    var payload = {
+        studentId: sId || "-",
+        className: cName || "-",
+        classNo: cNo || "-",
+        name: sName || "-",
+        totalLaps: laps,
+        details: lapLogs.join(" | ")
+    };
+
+    fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        body: JSON.stringify(payload)
+    }).then(function() {
+        statusEl.style.color = "#10b981";
+        statusEl.textContent = "✅ 已成功上傳至 Google 試算表！";
+        btn.disabled = false;
+    }).catch(function(err) {
+        statusEl.style.color = "#dc2626";
+        statusEl.textContent = "❌ 上傳失敗，請檢查網路連線";
+        btn.disabled = false;
+    });
+};
+</script>
+</body>
+</html>
