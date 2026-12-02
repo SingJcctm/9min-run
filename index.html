@@ -60,7 +60,7 @@ th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 6px; text-align: center
 </div>
 
 <script>
-// ★ 請將下方雙引號內的文字，替換成你剛剛測試成功的 /exec 網址 ★
+// ★ 請將下方雙引號內的文字，替換成你的 /exec 網址 ★
 var SCRIPT_URL = "https://script.google.com/a/macros/jcctm.edu.hk/s/AKfycbxyUPe6W3AZbitW-EUKQXBVU0KXfi0WsqTarAqS3twzq3TmivSRJ2-7R4PI3i7U8Ws/exec";
 
 var sec = 540, lastLapSec = 540, laps = 0, tId = null;
@@ -125,20 +125,17 @@ document.getElementById('uploadBtn').onclick = function() {
     statusEl.style.color = "#2563eb";
     statusEl.textContent = "⏳ 正在傳送資料到 Google 試算表...";
 
-    var payload = {
-        studentId: sId || "-",
-        className: cName || "-",
-        classNo: cNo || "-",
-        name: sName || "-",
-        totalLaps: laps,
-        details: lapLogs.join(" | ")
-    };
+    // 改用 URL 參數 (GET) 傳送，完全避開 POST 跨網域轉址限制
+    var query = "?studentId=" + encodeURIComponent(sId || "-") +
+                "&className=" + encodeURIComponent(cName || "-") +
+                "&classNo=" + encodeURIComponent(cNo || "-") +
+                "&name=" + encodeURIComponent(sName || "-") +
+                "&totalLaps=" + encodeURIComponent(laps) +
+                "&details=" + encodeURIComponent(lapLogs.join(" | "));
 
-    fetch(SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
+    fetch(SCRIPT_URL + query, {
+        method: "GET",
+        mode: "no-cors"
     }).then(function() {
         statusEl.style.color = "#10b981";
         statusEl.textContent = "✅ 已成功上傳至 Google 試算表！";
