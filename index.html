@@ -60,7 +60,7 @@ th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 6px; text-align: center
 </div>
 
 <script>
-// ★ 請將下方雙引號內的文字，替換成你的 Google Apps Script 網址 ★
+// ★ 請將下方雙引號內的文字，替換成你剛剛測試成功的 /exec 網址 ★
 var SCRIPT_URL = "https://script.google.com/a/macros/jcctm.edu.hk/s/AKfycbxyUPe6W3AZbitW-EUKQXBVU0KXfi0WsqTarAqS3twzq3TmivSRJ2-7R4PI3i7U8Ws/exec";
 
 var sec = 540, lastLapSec = 540, laps = 0, tId = null;
@@ -137,6 +137,7 @@ document.getElementById('uploadBtn').onclick = function() {
     fetch(SCRIPT_URL, {
         method: "POST",
         mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
     }).then(function() {
         statusEl.style.color = "#10b981";
@@ -144,7 +145,7 @@ document.getElementById('uploadBtn').onclick = function() {
         btn.disabled = false;
     }).catch(function(err) {
         statusEl.style.color = "#dc2626";
-        statusEl.textContent = "❌ 上傳失敗，請檢查網路連線";
+        statusEl.textContent = "❌ 傳送失敗，請檢查網路連線";
         btn.disabled = false;
     });
 };
